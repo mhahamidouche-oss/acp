@@ -236,6 +236,7 @@ svg.chart text{font-family:Arial,Helvetica,sans-serif}
   <h2 data-t="rgTitle"></h2>
   <p class="aide" id="rgNoData" data-t="needData"></p>
   <p class="aide" data-t="rgHint"></p>
+  <div class="msg" id="rgScores" hidden><span id="rgScoresTxt"></span> <button class="btn" id="rgMakeScores" data-t="rgMake" style="margin-top:6px"></button></div>
   <label class="f"><span data-t="rgDep"></span><select id="rgDep"></select></label>
   <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px"><div class="sub" data-t="rgIndep"></div><div class="row"><button class="btn sec" id="rgAll" data-t="selAll"></button><button class="btn sec" id="rgNone" data-t="selNone"></button></div></div>
   <div class="vlist" id="rgList"></div>
@@ -1237,6 +1238,11 @@ rgErrDep:["Choose a dependent variable.","Choisissez une variable dépendante.",
 rgErrInd:["Tick at least one independent variable (different from the dependent one).","Cochez au moins une variable indépendante (différente de la variable dépendante).","حدّد متغيرًا مستقلًا واحدًا على الأقل (يختلف عن المتغير التابع)."],
 rgErrN:["Not enough complete cases for this model.","Pas assez d'observations complètes pour ce modèle.","عدد المشاهدات الكاملة غير كافٍ لهذا النموذج."],
 rgErrSing:["The independent variables are perfectly collinear: remove one of them.","Les variables indépendantes sont parfaitement colinéaires : retirez-en une.","المتغيرات المستقلة مترابطة خطيًا تمامًا : احذف أحدها."],
+rgNoScores:["No component scores (FAC1_1, FAC2_1…) in the data yet. Either tap the button below to save the scores of the last PCA, or rerun the PCA (Dimension Reduction › Factor) after ticking Scores… › Save as variables.","Aucun score de composante (FAC1_1, FAC2_1…) dans les données pour l'instant. Appuyez sur le bouton ci-dessous pour enregistrer les scores de la dernière ACP, ou relancez l'ACP (Réduction des dimensions › Analyse factorielle) après avoir coché Scores… › Enregistrer dans des variables.","لا توجد بعد درجات مكونات (FAC1_1، FAC2_1…) في البيانات. اضغط على الزر أدناه لحفظ درجات آخر ACP، أو أعد تشغيل ACP (Réduction des dimensions › التحليل العاملي) بعد تحديد الدرجات… › الحفظ في متغيرات."],
+rgNoAcp:["No component scores yet: first run the PCA (Dimension Reduction › Factor) with Scores… › Save as variables ticked, then come back here.","Aucun score de composante pour l'instant : lancez d'abord l'ACP (Réduction des dimensions › Analyse factorielle) en cochant Scores… › Enregistrer dans des variables, puis revenez ici.","لا توجد درجات مكونات بعد : شغّل أولًا ACP (Réduction des dimensions › التحليل العاملي) مع تحديد الدرجات… › الحفظ في متغيرات، ثم عد إلى هنا."],
+rgMake:["Save the scores of the last PCA","Enregistrer les scores de la dernière ACP","حفظ درجات آخر ACP"],
+rgMade:["Scores saved: {0}. Tick them as independent variables.","Scores enregistrés : {0}. Cochez-les comme variables indépendantes.","حُفظت الدرجات : {0}. حدّدها كمتغيرات مستقلة."],
+rgNoW:["The scores cannot be computed: the correlation matrix is singular (determinant = 0). Remove redundant or constant variables from the PCA.","Les scores ne peuvent pas être calculés : la matrice de corrélation est singulière (déterminant = 0). Retirez de l'ACP les variables redondantes ou constantes.","لا يمكن حساب الدرجات : مصفوفة الارتباط شاذة (المحدد = 0). احذف من ACP المتغيرات المكررة أو الثابتة."],
 rgOut:["Linear Regression · analysis {0}","Régression linéaire · analyse {0}","الانحدار الخطي · التحليل {0}"]
 });
 
@@ -1281,7 +1287,7 @@ const RG=(function(){
 let RESR=null;
 
 /* ---------- boîte de dialogue ---------- */
-function setProc(pr){$("procFacCard").hidden=pr!=="fac";$("procRegCard").hidden=pr!=="reg";$("pFac").className=pr==="fac"?"btn":"btn sec";$("pReg").className=pr==="reg"?"btn":"btn sec";try{localStorage.setItem("acp-proc",pr);}catch(e){}}
+function setProc(pr){$("procFacCard").hidden=pr!=="fac";$("procRegCard").hidden=pr!=="reg";$("pFac").className=pr==="fac"?"btn":"btn sec";$("pReg").className=pr==="reg"?"btn":"btn sec";try{localStorage.setItem("acp-proc",pr);}catch(e){}if(pr==="reg")refreshRegDialog();}
 function refreshRegDialog(){
  $("rgNoData").hidden=!!DS;
  const dep=$("rgDep"),old=dep.value;const keep=new Set(Array.from(document.querySelectorAll("#rgList input:checked")).map(i=>i.value));
@@ -1290,6 +1296,17 @@ function refreshRegDialog(){
   const lb=document.createElement("label");lb.innerHTML=`<input type="checkbox" value="${esc(v.name)}"${keep.has(v.name)?" checked":""}> <span>${bdi(v.name)}${v.label?` <small>${bdi(v.label)}</small>`:""}</span>`;l.appendChild(lb);});
  dep.value=DS&&DS.vars.some(v=>v.name===old)?old:"";
  ["rgOk","rgPaste"].forEach(id=>{$(id).disabled=!DS;});
+ const has=DS&&DS.vars.some(v=>v.saved);$("rgScores").hidden=!DS||has;
+ if(DS&&!has){const can=RES&&RES.k>0;$("rgScoresTxt").textContent=can?t("rgNoScores"):t("rgNoAcp");$("rgMakeScores").hidden=!can;}
+}
+function saveScoresFromRes(){
+ const R=RES;if(!R||!(R.k>0)){toast(t("rgNoAcp"),6000);return;}if(!R.W){toast(t("rgNoW"),7000);return;}
+ if(R.saved&&R.saved.length){toast(t("rgMade",R.saved.join(", ")),6000);return;}
+ const S=ACP.scores(R.eng,R);R.saved=[];const sm=R.O.oSM||"reg";const pre={reg:"REGR",bartlett:"BART",ar:"A-R"}[sm];
+ for(let c=0;c<R.k;c++){let nm=`FAC${c+1}_${R.ana}`;while(DS.vars.some(v=>v.name.toLowerCase()===nm.toLowerCase()))nm+="_";DS.vars.push({name:nm,label:"",num:true,vals:Array.from(S[c]),vlab:{},saved:{pre,c:c+1,ana:R.ana}});R.saved.push(nm);}
+ R.O.oSave=true;loadedMsg();refreshData();refreshDialog();
+ document.querySelectorAll("#rgList input").forEach(i=>{if(R.saved.includes(i.value))i.checked=true;});
+ toast(t("rgMade",R.saved.join(", ")),6000);renderOutput();
 }
 function readReg(){const o={dep:$("rgDep").value,ind:Array.from(document.querySelectorAll("#rgList input:checked")).map(i=>i.value),est:$("rgEst").checked,ci:$("rgCI").checked,fit:$("rgFit").checked,desc:$("rgDesc").checked,col:$("rgCol").checked,lev:Number(String($("rgLev").value).replace(",","."))};
  o.ind=o.ind.filter(n=>n!==o.dep);if(!(o.lev>0&&o.lev<100))o.lev=95;return o;}
@@ -1379,7 +1396,9 @@ function regHtml(){
 /* ---------- branchement dans l'application ---------- */
 const _renderAcp=renderOutput;
 renderOutput=function(){
- _renderAcp();if(!RESR)return;const out=$("output");if(!RES){out.innerHTML="";BLK=[];}
+ _renderAcp();refreshRegDialog();
+ if(RES&&RES.O.oSave&&!RES.saved&&RES.k>0){const w=document.createElement("div");w.className="outblock";w.innerHTML=`<p class="msg err">${t("rgNoW")}</p>`;$("output").prepend(w);}
+ if(!RESR)return;const out=$("output");if(!RES){out.innerHTML="";BLK=[];}
  const n0=BLK.length,h=regHtml(),bl=BLK.slice(n0);
  const toc=`<div class="outblock noprint toc"><h3>${t("rgOut",RESR.ana)} · ${t("toc")}</h3>${bl.map(b=>`<a href="#${b.id}">› ${b.title}</a>`).join("")}</div>`;
  const wrap=document.createElement("div");wrap.innerHTML=toc+h;
@@ -1410,7 +1429,7 @@ $("rgPaste").onclick=()=>{
  $("synSteps").innerHTML=(F.pasted?[t("synPasted",`<b dir="ltr">${esc(F.name)}</b>`)]:[]).concat([t("synS1",`<b dir="ltr">${esc(F.name)}</b>`),t("synS2"),t("synS3"),t("synS4")]).map(s=>`<li>${s}</li>`).join("");
 };
 $("pFac").onclick=()=>setProc("fac");$("pReg").onclick=()=>setProc("reg");
-$("rgOk").onclick=runReg;$("rgReset").onclick=regReset;
+$("rgOk").onclick=runReg;$("rgMakeScores").onclick=saveScoresFromRes;$("rgReset").onclick=regReset;
 $("rgAll").onclick=()=>document.querySelectorAll("#rgList input").forEach(i=>i.checked=i.value!==$("rgDep").value);
 $("rgNone").onclick=()=>document.querySelectorAll("#rgList input").forEach(i=>i.checked=false);
 $("clearOut").onclick=()=>{RES=null;RESR=null;renderOutput();};
