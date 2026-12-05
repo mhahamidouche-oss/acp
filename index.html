@@ -137,7 +137,8 @@ svg.chart text{font-family:Arial,Helvetica,sans-serif}
 
 <!-- ============ ANALYSE ============ -->
 <section class="view" id="view-analysis" hidden>
- <div class="card">
+ <div class="card procbar"><div class="sub" data-t="procT"></div><div class="row"><button class="btn" id="pFac" data-t="procFac"></button><button class="btn sec" id="pReg" data-t="procReg"></button></div></div>
+ <div class="card" id="procFacCard">
   <h2 data-t="dlgTitle"></h2>
   <p class="aide" id="anNoData" data-t="needData"></p>
   <div class="row" style="justify-content:space-between;align-items:center"><div class="sub" data-t="variables"></div><div class="row"><button class="btn sec" id="selAll" data-t="selAll"></button><button class="btn sec" id="selNone" data-t="selNone"></button></div></div>
@@ -228,6 +229,31 @@ svg.chart text{font-family:Arial,Helvetica,sans-serif}
   </div></details>
 
   <div class="row" style="margin-top:12px"><button class="btn" id="ok">OK</button><button class="btn sec" id="paste" data-t="paste"></button><button class="btn sec" id="reset" data-t="reset"></button></div>
+ </div>
+
+ <!-- ============ RÉGRESSION LINÉAIRE (Analyse > Régression > Linéaire) ============ -->
+ <div class="card" id="procRegCard" hidden>
+  <h2 data-t="rgTitle"></h2>
+  <p class="aide" id="rgNoData" data-t="needData"></p>
+  <p class="aide" data-t="rgHint"></p>
+  <label class="f"><span data-t="rgDep"></span><select id="rgDep"></select></label>
+  <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px"><div class="sub" data-t="rgIndep"></div><div class="row"><button class="btn sec" id="rgAll" data-t="selAll"></button><button class="btn sec" id="rgNone" data-t="selNone"></button></div></div>
+  <div class="vlist" id="rgList"></div>
+  <label class="f" style="margin-top:8px"><span data-t="method"></span><select id="rgMeth"><option value="enter" data-t="rgEnter"></option></select></label>
+  <details class="sd" id="dRgStat"><summary data-t="rgStats"></summary><div class="in opts">
+   <fieldset><legend data-t="rgCoefs"></legend>
+    <label><input type="checkbox" id="rgEst" checked><span data-t="rgEst"></span></label>
+    <label><input type="checkbox" id="rgCI"><span data-t="rgCI"></span></label>
+    <label style="padding-inline-start:26px"><span data-t="rgLevel"></span> <input type="number" id="rgLev" min="50" max="99.9" step="0.5" value="95"></label></fieldset>
+   <label><input type="checkbox" id="rgFit" checked><span data-t="rgFit"></span></label>
+   <label><input type="checkbox" id="rgDesc"><span data-t="rgDesc"></span></label>
+   <label><input type="checkbox" id="rgCol"><span data-t="rgCol"></span></label>
+  </div></details>
+  <details class="sd" id="dRgOpt"><summary data-t="bOpt"></summary><div class="in opts">
+   <fieldset><legend data-t="missing"></legend>
+    <label><input type="radio" name="rgMiss" value="listwise" checked><span data-t="mList"></span></label></fieldset>
+  </div></details>
+  <div class="row" style="margin-top:12px"><button class="btn" id="rgOk">OK</button><button class="btn sec" id="rgPaste" data-t="paste"></button><button class="btn sec" id="rgReset" data-t="reset"></button></div>
  </div>
 </section>
 
@@ -605,7 +631,7 @@ M.scores=function(o,res){const D=res.D,p=res.p,k=res.k,n0=D.n0;const S=Array.fro
  const inR=new Set(D.rows);for(let i=0;i<n0;i++){if(o.excl&&o.excl[i])continue;if(o.miss==="listwise"&&!inR.has(i))continue;const z=[];let ok=true;for(let j=0;j<p;j++){let x=o.cols[j][i];if(!isFinite(x)){if(o.miss==="mean")x=D.mean[j];else{ok=false;break;}}z.push((x-D.mean[j])/D.sd[j]);}if(!ok)continue;
   for(let c=0;c<k;c++){let s=0;for(let j=0;j<p;j++)s+=z[j]*res.W[j][c];S[c][i]=s;}}
  return S;};
-M.util={eigSym,inv,det,mul,T,pOneTail,chi2sf};
+M.util={eigSym,inv,det,mul,T,pOneTail,chi2sf,ibeta};
 root.ACP=M;
 })(typeof window!=="undefined"?window:globalThis);
 </script>
@@ -1051,6 +1077,7 @@ function buildSyntax(path){
   all.forEach((v,i)=>L.push("    "+nm[i]+" "+(v.num?"F8.3":"A64")));L[L.length-1]+=".";L.push("CACHE.","EXECUTE.");if(F.pasted||sep===";")L.splice(1,0,"* "+L3("Decimal comma: in SPSS, Edit > Options > Language may be needed.","Virgule décimale : dans SPSS, la lecture suit le paramètre régional du PC.","الفاصلة العشرية : في SPSS تتبع القراءة الإعدادات الجهوية للحاسوب."));}
  else{const ty=DS.ext==="xls"?"XLS":DS.ext==="ods"?"ODS":"XLSX";const nm=spssNames(orig.map(v=>v.name),"excel");orig.forEach((v,i)=>map[v.name]=nm[i]);
   L.push("GET DATA /TYPE="+ty,"  /FILE="+q(p));if(DS.sheets&&DS.sheets[DS.sheetIdx].name)L.push("  /SHEET=NAME "+q(DS.sheets[DS.sheetIdx].name));L.push("  /CELLRANGE=FULL /READNAMES=ON.","EXECUTE.");}
+ if(buildSyntax.alt){L.push("");buildSyntax.alt(map,L,q);return L.join("\r\n");}
  const vars=O.vars.map(n=>map[n]||n);
  L.push("");if(O.vars.some(n=>DS.vars.find(v=>v.name===n).saved))L.push("* "+L3("Warning: FAC variables are created by an earlier analysis.","Attention : les variables FAC sont créées par une analyse précédente.","تنبيه : المتغيرات FAC ناتجة عن تحليل سابق."));
  L.push("FACTOR");wrap("  /VARIABLES",vars,"    ").forEach(x=>L.push(x));
@@ -1186,5 +1213,210 @@ $("bWord").onclick=()=>{exportWord().catch(e=>{$("emsg").className="msg err";$("
 $("bPdf").onclick=exportPdf;
 setDefaults();applyLang();show("data");
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+</script>
+<script>
+/* ====================== RÉGRESSION LINÉAIRE (procédure REGRESSION de SPSS, méthode Introduire) ====================== */
+Object.assign(I18N,{
+procT:["Procedure (as in the SPSS Analyze menu)","Procédure (comme dans le menu Analyse de SPSS)","الإجراء (كما في قائمة Analyse في SPSS)"],
+procFac:["Dimension Reduction › Factor","Réduction des dimensions › Analyse factorielle","Réduction des dimensions › التحليل العاملي"],
+procReg:["Regression › Linear","Régression › Linéaire","Régression › الانحدار الخطي"],
+rgTitle:["Linear Regression","Régression linéaire","الانحدار الخطي"],
+rgHint:["Typical use in the course: after the PCA, save the component scores (Scores… › Save as variables), then predict a variable (e.g. Moyenne_Générale) from FAC1_1, FAC2_1.","Usage du cours : après l'ACP, enregistrez les scores des composantes (Scores… › Enregistrer dans des variables), puis prédisez une variable (ex. Moyenne_Générale) à partir de FAC1_1, FAC2_1.","الاستعمال في الدرس : بعد ACP احفظ درجات المكونات (الدرجات… › الحفظ في متغيرات)، ثم تنبّأ بمتغير (مثل Moyenne_Générale) انطلاقًا من FAC1_1 وFAC2_1."],
+rgDep:["Dependent:","Dépendant :","المتغير التابع :"],
+rgIndep:["Independent(s):","Variables indépendantes :","المتغيرات المستقلة :"],
+rgEnter:["Enter","Introduire","Introduire (الإدخال)"],
+rgStats:["Statistics…","Statistiques…","الإحصاءات…"],
+rgCoefs:["Regression Coefficients","Coefficients de régression","معاملات الانحدار"],
+rgEst:["Estimates","Estimations","التقديرات"],
+rgCI:["Confidence intervals","Intervalles de confiance","مجالات الثقة"],
+rgLevel:["Level (%):","Niveau (%) :","المستوى (%) :"],
+rgFit:["Model fit","Ajustement du modèle","جودة توفيق النموذج"],
+rgDesc:["Descriptives","Caractéristiques","الخصائص"],
+rgCol:["Collinearity diagnostics","Tests de colinéarité","تشخيص التعدد الخطي"],
+rgErrDep:["Choose a dependent variable.","Choisissez une variable dépendante.","اختر متغيرًا تابعًا."],
+rgErrInd:["Tick at least one independent variable (different from the dependent one).","Cochez au moins une variable indépendante (différente de la variable dépendante).","حدّد متغيرًا مستقلًا واحدًا على الأقل (يختلف عن المتغير التابع)."],
+rgErrN:["Not enough complete cases for this model.","Pas assez d'observations complètes pour ce modèle.","عدد المشاهدات الكاملة غير كافٍ لهذا النموذج."],
+rgErrSing:["The independent variables are perfectly collinear: remove one of them.","Les variables indépendantes sont parfaitement colinéaires : retirez-en une.","المتغيرات المستقلة مترابطة خطيًا تمامًا : احذف أحدها."],
+rgOut:["Linear Regression · analysis {0}","Régression linéaire · analyse {0}","الانحدار الخطي · التحليل {0}"]
+});
+
+const RG=(function(){
+ const U=ACP.util;
+ function tq(p,df){/* quantile de Student par dichotomie : P(T<=x)=p */let lo=0,hi=1e3;for(let i=0;i<200;i++){const m=(lo+hi)/2;const two=U.ibeta(df/(df+m*m),df/2,.5);if(1-two/2<p)lo=m;else hi=m;}return (lo+hi)/2;}
+ const p2=(tv,df)=>U.ibeta(df/(df+tv*tv),df/2,.5);
+ function run(y,X,lev){
+  const p=X.length,n0=y.length,rows=[];for(let i=0;i<n0;i++)if(isFinite(y[i])&&X.every(c=>isFinite(c[i])))rows.push(i);
+  const n=rows.length;if(n<p+2)throw new Error("N");
+  const all=[y,...X],m=all.map(c=>rows.reduce((s,i)=>s+c[i],0)/n);
+  const S=all.map((a,j)=>all.map((b,k)=>rows.reduce((s,i)=>s+(a[i]-m[j])*(b[i]-m[k]),0)));
+  const sd=S.map((r,j)=>Math.sqrt(r[j]/(n-1)));
+  const Rm=S.map((r,j)=>r.map((x,k)=>x/Math.sqrt(S[j][j]*S[k][k])));
+  const Sxx=[...Array(p).keys()].map(j=>Float64Array.from([...Array(p).keys()].map(k=>S[j+1][k+1])));
+  let Si;try{Si=U.inv(Sxx);}catch(e){throw new Error("SING");}
+  const sxy=[...Array(p).keys()].map(j=>S[j+1][0]);
+  const B=[...Array(p).keys()].map(j=>sxy.reduce((s,x,k)=>s+Si[j][k]*x,0));
+  const b0=m[0]-B.reduce((s,b,j)=>s+b*m[j+1],0);
+  const SST=S[0][0],SSE=Math.max(0,SST-B.reduce((s,b,j)=>s+b*sxy[j],0)),SSR=SST-SSE;
+  const dfR=p,dfE=n-p-1,MSR=SSR/dfR,MSE=SSE/dfE,F=MSR/MSE,pF=U.ibeta(dfE/(dfE+dfR*F),dfE/2,dfR/2);
+  const R2=SSR/SST,adj=1-(1-R2)*(n-1)/dfE;
+  const se=B.map((b,j)=>Math.sqrt(MSE*Si[j][j]));
+  let q=0;for(let j=0;j<p;j++)for(let k=0;k<p;k++)q+=m[j+1]*Si[j][k]*m[k+1];
+  const se0=Math.sqrt(MSE*(1/n+q));
+  const coef=[{b:b0,se:se0,beta:NaN}].concat(B.map((b,j)=>({b,se:se[j],beta:b*sd[j+1]/sd[0],vif:Si[j][j]*Sxx[j][j]})));
+  const tc=tq(1-(1-lev/100)/2,dfE);
+  coef.forEach(c=>{c.t=c.b/c.se;c.sig=p2(c.t,dfE);c.lo=c.b-tc*c.se;c.hi=c.b+tc*c.se;if(c.vif)c.tol=1/c.vif;});
+  /* diagnostics de colinéarité : [1, X] non centré, colonnes ramenées à une longueur 1 */
+  const Z=[rows.map(()=>1),...X.map(c=>rows.map(i=>c[i]))].map(col=>{const l=Math.sqrt(col.reduce((s,x)=>s+x*x,0));return col.map(x=>x/l);});
+  const C=Z.map(a=>Float64Array.from(Z.map(b=>a.reduce((s,x,i)=>s+x*b[i],0))));
+  const e=U.eigSym(C),d=p+1;
+  const phi=[...Array(d).keys()].map(j=>[...Array(d).keys()].map(k=>e.vectors[j][k]*e.vectors[j][k]/e.values[k]));
+  const prop=[...Array(d).keys()].map(k=>[...Array(d).keys()].map(j=>phi[j][k]/phi[j].reduce((s,x)=>s+x,0)));
+  const col={ev:e.values,ci:e.values.map(l=>Math.sqrt(e.values[0]/l)),prop};
+  const sigR=Rm.map((r,j)=>r.map((x,k)=>j===k?NaN:U.pOneTail(x,n)));
+  return {n,p,m,sd,Rm,sigR,coef,SSR,SSE,SST,dfR,dfE,MSR,MSE,F,pF,R:Math.sqrt(R2),R2,adj,see:Math.sqrt(MSE),col,lev};
+ }
+ return {run};
+})();
+
+let RESR=null;
+
+/* ---------- boîte de dialogue ---------- */
+function setProc(pr){$("procFacCard").hidden=pr!=="fac";$("procRegCard").hidden=pr!=="reg";$("pFac").className=pr==="fac"?"btn":"btn sec";$("pReg").className=pr==="reg"?"btn":"btn sec";try{localStorage.setItem("acp-proc",pr);}catch(e){}}
+function refreshRegDialog(){
+ $("rgNoData").hidden=!!DS;
+ const dep=$("rgDep"),old=dep.value;const keep=new Set(Array.from(document.querySelectorAll("#rgList input:checked")).map(i=>i.value));
+ dep.innerHTML=`<option value="">${t("none")}</option>`;const l=$("rgList");l.innerHTML="";
+ if(DS)DS.vars.forEach(v=>{if(!v.num)return;const o=document.createElement("option");o.value=v.name;o.textContent=v.name+(v.label?" ["+v.label+"]":"");dep.appendChild(o);
+  const lb=document.createElement("label");lb.innerHTML=`<input type="checkbox" value="${esc(v.name)}"${keep.has(v.name)?" checked":""}> <span>${bdi(v.name)}${v.label?` <small>${bdi(v.label)}</small>`:""}</span>`;l.appendChild(lb);});
+ dep.value=DS&&DS.vars.some(v=>v.name===old)?old:"";
+ ["rgOk","rgPaste"].forEach(id=>{$(id).disabled=!DS;});
+}
+function readReg(){const o={dep:$("rgDep").value,ind:Array.from(document.querySelectorAll("#rgList input:checked")).map(i=>i.value),est:$("rgEst").checked,ci:$("rgCI").checked,fit:$("rgFit").checked,desc:$("rgDesc").checked,col:$("rgCol").checked,lev:Number(String($("rgLev").value).replace(",","."))};
+ o.ind=o.ind.filter(n=>n!==o.dep);if(!(o.lev>0&&o.lev<100))o.lev=95;return o;}
+function regReset(){$("rgDep").value="";document.querySelectorAll("#rgList input").forEach(i=>i.checked=false);$("rgEst").checked=true;$("rgCI").checked=false;$("rgFit").checked=true;$("rgDesc").checked=false;$("rgCol").checked=false;$("rgLev").value=95;document.querySelectorAll("#procRegCard details.sd").forEach(d=>d.open=false);}
+function runReg(){
+ if(!DS){toast(t("needData"));return;}const O=readReg();
+ if(!O.dep){toast(t("rgErrDep"));return;}if(!O.ind.length){toast(t("rgErrInd"));return;}
+ const vy=DS.vars.find(v=>v.name===O.dep),vx=O.ind.map(n=>DS.vars.find(v=>v.name===n));
+ try{const R=RG.run(Float64Array.from(vy.vals),vx.map(v=>Float64Array.from(v.vals)),O.lev);
+  if(!(R.sd[0]>0)){toast(t("errConst",vy.name));return;}
+  ANA++;R.ana=ANA;R.O=O;R.vy=vy;R.vx=vx;RESR=R;renderOutput();toast(t("done"),5000);show("output");
+ }catch(e){toast(e.message==="SING"?t("rgErrSing"):e.message==="N"?t("rgErrN"):t("errRead")+" "+e.message,6000);}
+}
+
+/* ---------- tableaux de sortie (format SPSS 26) ---------- */
+const GR={
+desc:()=>L3("Check N: it is the number of complete cases used by the model (listwise exclusion).","Vérifiez N : c'est le nombre d'observations complètes utilisées par le modèle (exclusion des observations incomplètes).","تحقق من N : إنه عدد المشاهدات الكاملة التي يستعملها النموذج (استبعاد المشاهدات غير الكاملة)."),
+corr:R=>{const comp=R.vx.length>1?R.Rm.slice(1).map((r,j)=>r.slice(1).map((x,k)=>k>j?Math.abs(x):0)).flat().reduce((a,b)=>Math.max(a,b),0):0;
+ return L3(`First row: correlation of each predictor with ${R.vy.name}. Between predictors, the largest |r| is ${sp(comp)}: ${comp<.3?"weak, no multicollinearity problem":"check collinearity (VIF)"}. Component scores saved with Varimax are uncorrelated (r = .000).`,
+  `Première ligne : corrélation de chaque prédicteur avec ${R.vy.name}. Entre prédicteurs, le plus grand |r| vaut ${sp(comp)} : ${comp<.3?"faible, pas de problème de multicolinéarité":"vérifiez la colinéarité (VIF)"}. Les scores de composantes enregistrés après Varimax sont non corrélés (r = .000).`,
+  `السطر الأول : ارتباط كل متغير مستقل بـ ${bdi(R.vy.name)}. بين المتغيرات المستقلة، أكبر قيمة مطلقة للارتباط تساوي ${sp(comp)} : ${comp<.3?"ضعيفة، لا مشكلة تعدد خطي":"تحقق من التعدد الخطي (VIF)"}. درجات المكونات المحفوظة بعد التدوير Varimax غير مترابطة (${B("r = .000")}).`);},
+vars:()=>L3("Enter method: all the independent variables are entered in one block.","Méthode Introduire : toutes les variables indépendantes entrent en une seule fois dans le modèle.","طريقة الإدخال : تدخل كل المتغيرات المستقلة دفعة واحدة في النموذج."),
+mod:R=>L3(`R = ${sp(R.R)} is the correlation between observed and predicted values. R-square = ${sp(R.R2)}: the model explains ${nf(R.R2*100,1)} % of the variance of ${R.vy.name}. Adjusted R-square corrects for the number of predictors.`,
+ `R = ${sp(R.R)} est la corrélation entre valeurs observées et valeurs prédites. R-deux = ${sp(R.R2)} : le modèle explique ${nf(R.R2*100,1)} % de la variance de ${R.vy.name}. Le R-deux ajusté corrige l'effet du nombre de prédicteurs.`,
+ `${B("R = "+sp(R.R))} هو الارتباط بين القيم الملاحظة والقيم المتنبأ بها. ${B("R² = "+sp(R.R2))} : يفسر النموذج ${nf(R.R2*100,1)} % من تباين ${bdi(R.vy.name)}. ويصحح R² المعدَّل أثر عدد المتغيرات المستقلة.`),
+anova:R=>L3(`F = ${sp(R.F)} (Sig. ${sp(R.pF)}) tests H0: all coefficients are zero. ${R.pF<.05?"Sig. < .05: the model as a whole is significant.":"Sig. ≥ .05: the model is not significant."} In the French SPSS, the "de Student" row is the residual.`,
+ `F = ${sp(R.F)} (Sig. ${sp(R.pF)}) teste H0 : tous les coefficients sont nuls. ${R.pF<.05?"Sig. < .05 : le modèle est globalement significatif.":"Sig. ≥ .05 : le modèle n'est pas significatif."} Dans SPSS en français, la ligne « de Student » désigne les résidus. Carré moyen = Somme des carrés / ddl ; F = Carré moyen Régression / Carré moyen des résidus.`,
+ `يختبر ${B("F = "+sp(R.F))} (الدلالة ${sp(R.pF)}) الفرضية H0 : كل المعاملات منعدمة. ${R.pF<.05?"الدلالة أقل من .05 : النموذج دال في مجمله.":"الدلالة لا تقل عن .05 : النموذج غير دال."} متوسط المربعات = مجموع المربعات / درجات الحرية ؛ F = متوسط مربعات الانحدار / متوسط مربعات البواقي. في SPSS بالفرنسية يسمى سطر البواقي « de Student ».`),
+coef:R=>{const sg=R.coef.slice(1).map((c,j)=>[R.vx[j].name,c]).filter(x=>x[1].sig<.05),ns=R.coef.slice(1).map((c,j)=>[R.vx[j].name,c]).filter(x=>!(x[1].sig<.05));
+ const f=x=>x.map(([n,c])=>`${bdi(n)} (${B("B = "+sp(c.b)+" ; Sig. "+sp(c.sig))})`).join("، ");
+ return L3(`B: change in ${R.vy.name} for one unit more of the predictor. Beta: the same in standard deviations, to compare predictors. Significant (Sig. < .05): ${sg.length?f(sg):"none"}. Not significant: ${ns.length?f(ns):"none"}.`,
+  `B : variation de ${R.vy.name} pour une unité de plus du prédicteur. Bêta : la même chose en écarts types, pour comparer les prédicteurs entre eux. Significatifs (Sig. < .05) : ${sg.length?f(sg):"aucun"}. Non significatifs : ${ns.length?f(ns):"aucun"}.`,
+  `المعامل B : تغير ${bdi(R.vy.name)} عند زيادة المتغير المستقل بوحدة واحدة. المعامل Bêta : الشيء نفسه بالانحرافات المعيارية، لمقارنة المتغيرات المستقلة. الدالة (الدلالة أقل من .05) : ${sg.length?f(sg):"لا شيء"}. غير الدالة : ${ns.length?f(ns):"لا شيء"}.`);},
+colTab:()=>L3("Tolerance < .10 or VIF > 10 signals a collinearity problem. Condition index > 30 with two large variance proportions on the same dimension confirms it.","Tolérance < .10 ou VIF > 10 signale un problème de colinéarité. Un index de condition > 30 avec deux fortes proportions de variance sur la même dimension le confirme.","التسامح أقل من .10 أو VIF أكبر من 10 يدل على مشكلة تعدد خطي. ويؤكدها مؤشر شرط أكبر من 30 مع نسبتي تباين كبيرتين على البعد نفسه.")
+};
+function regHtml(){
+ const R=RESR,O=R.O,names=R.vx.map(v=>v.name),dep=R.vy.name;let h="";
+ const fDep=L3("a. Dependent Variable: ","a. Variable dépendante : ","a. المتغير التابع : ")+bdi(dep);
+ const preds=L3("Predictors: (Constant), ","Prédicteurs : (Constante), ","المتغيرات المستقلة : (الثابت)، ")+names.slice().reverse().map(bdi).join(", ");
+ const cst=L3("(Constant)","(Constante)","(الثابت)");
+ const all=[dep,...names];
+ if(O.desc){
+  h+=block("r-desc",L3("Descriptive Statistics","Statistiques descriptives","الإحصاءات الوصفية"),tbl(L3("Descriptive Statistics","Statistiques descriptives","الإحصاءات الوصفية"),[`<tr><th></th><th>${t("cMean")}</th><th>${t("cSd")}</th><th>N</th></tr>`],all.map((nm,j)=>`<tr><td class="l">${bdi(nm)}</td><td>${sp(R.m[j])}</td><td>${sp(R.sd[j])}</td><td>${R.n}</td></tr>`)),GR.desc());
+  const grp=[[L3("Pearson Correlation","Corrélation de Pearson","ارتباط بيرسون"),(i,j)=>sp(R.Rm[i][j])],[L3("Sig. (1-tailed)","Sig. (unilatérale)","الدلالة (أحادية الجانب)"),(i,j)=>i===j?".":sp(R.sigR[i][j])],["N",()=>R.n]];
+  const hd=[`<tr><th colspan="2"></th>${all.map(n=>`<th>${bdi(n)}</th>`).join("")}</tr>`];const bd=[];
+  grp.forEach(([lab,f])=>all.forEach((n,i)=>bd.push(`<tr>${i===0?`<td class="g" rowspan="${all.length}">${lab}</td>`:""}<td class="l">${bdi(n)}</td>${all.map((x,j)=>`<td>${f(i,j)}</td>`).join("")}</tr>`)));
+  h+=block("r-corr",L3("Correlations","Corrélations","الارتباطات"),tbl(L3("Correlations","Corrélations","الارتباطات"),hd,bd),GR.corr(R));
+ }
+ const tv=L3("Variables Entered/Removed","Variables introduites/supprimées","المتغيرات المدخلة/المحذوفة");
+ h+=block("r-vars",tv,tbl(tv+"<sup>a</sup>",[`<tr><th>${L3("Model","Modèle","النموذج")}</th><th>${L3("Variables Entered","Variables introduites","المتغيرات المدخلة")}</th><th>${L3("Variables Removed","Variables supprimées","المتغيرات المحذوفة")}</th><th>${L3("Method","Méthode","الطريقة")}</th></tr>`],
+  [`<tr><td class="l">1</td><td class="t">${names.slice().reverse().map(bdi).join(", ")}<sup>b</sup></td><td>.</td><td class="t">${L3("Enter","Introduire","الإدخال")}</td></tr>`],[fDep,L3("b. All requested variables entered.","b. Toutes les variables demandées ont été introduites.","b. أُدخلت كل المتغيرات المطلوبة.")]),GR.vars());
+ if(O.fit){
+  const tm=L3("Model Summary","Récapitulatif des modèles","ملخص النموذج");
+  h+=block("r-mod",tm,tbl(tm,[`<tr><th>${L3("Model","Modèle","النموذج")}</th><th>R</th><th>${L3("R Square","R-deux","R²")}</th><th>${L3("Adjusted R Square","R-deux ajusté","R² المعدَّل")}</th><th>${L3("Std. Error of the Estimate","Erreur standard de l'estimation","الخطأ المعياري للتقدير")}</th></tr>`],
+   [`<tr><td class="l">1</td><td>${sp(R.R)}<sup>a</sup></td><td>${sp(R.R2)}</td><td>${sp(R.adj)}</td><td>${sp(R.see)}</td></tr>`],["a. "+preds]),GR.mod(R));
+  h+=block("r-anova","ANOVA",tbl("ANOVA<sup>a</sup>",[`<tr><th>${L3("Model","Modèle","النموذج")}</th><th></th><th>${L3("Sum of Squares","Somme des carrés","مجموع المربعات")}</th><th>${L3("df","ddl","درجات الحرية")}</th><th>${L3("Mean Square","Carré moyen","متوسط المربعات")}</th><th>F</th><th>Sig.</th></tr>`],
+   [`<tr><td class="g" rowspan="3">1</td><td class="l">${L3("Regression","Régression","الانحدار")}</td><td>${sp(R.SSR)}</td><td>${R.dfR}</td><td>${sp(R.MSR)}</td><td>${sp(R.F)}</td><td>${sp(R.pF)}<sup>b</sup></td></tr>`,
+    `<tr><td class="l">${L3("Residual","de Student","البواقي")}</td><td>${sp(R.SSE)}</td><td>${R.dfE}</td><td>${sp(R.MSE)}</td><td></td><td></td></tr>`,
+    `<tr><td class="l">${L3("Total","Total","المجموع")}</td><td>${sp(R.SST)}</td><td>${R.n-1}</td><td></td><td></td><td></td></tr>`],[fDep,"b. "+preds]),GR.anova(R));
+ }
+ if(O.est||O.ci||O.col){
+  const tc=L3("Coefficients","Coefficients","المعاملات"),lv=String(nf(O.lev,1));
+  const h1=`<tr><th rowspan="2" colspan="2">${L3("Model","Modèle","النموذج")}</th><th colspan="2">${L3("Unstandardized Coefficients","Coefficients non standardisés","المعاملات غير المعيارية")}</th><th>${L3("Standardized Coefficients","Coefficients standardisés","المعاملات المعيارية")}</th><th rowspan="2">t</th><th rowspan="2">Sig.</th>${O.ci?`<th colspan="2">${L3(`${lv}% Confidence Interval for B`,`Intervalle de confiance à ${lv}% pour B`,`مجال الثقة ${lv}% لـ B`)}</th>`:""}${O.col?`<th colspan="2">${L3("Collinearity Statistics","Statistiques de colinéarité","إحصاءات التعدد الخطي")}</th>`:""}</tr>`;
+  const h2=`<tr><th>B</th><th>${L3("Std. Error","Erreur standard","الخطأ المعياري")}</th><th>${L3("Beta","Bêta","Bêta")}</th>${O.ci?`<th>${L3("Lower Bound","Borne inférieure","الحد الأدنى")}</th><th>${L3("Upper Bound","Borne supérieure","الحد الأعلى")}</th>`:""}${O.col?`<th>${L3("Tolerance","Tolérance","التسامح")}</th><th>VIF</th>`:""}</tr>`;
+  const bd=R.coef.map((c,j)=>`<tr>${j===0?`<td class="g" rowspan="${R.coef.length}">1</td>`:""}<td class="l">${j===0?cst:bdi(names[j-1])}</td><td>${sp(c.b)}</td><td>${sp(c.se)}</td><td>${j===0?"":sp(c.beta)}</td><td>${sp(c.t)}</td><td${c.sig<.05&&j>0?' class="good"':""}>${sp(c.sig)}</td>${O.ci?`<td>${sp(c.lo)}</td><td>${sp(c.hi)}</td>`:""}${O.col?(j===0?"<td></td><td></td>":`<td${c.tol<.1?' class="bad"':""}>${sp(c.tol)}</td><td>${sp(c.vif)}</td>`):""}</tr>`);
+  h+=block("r-coef",tc,tbl(tc+"<sup>a</sup>",[h1,h2],bd,[fDep]),GR.coef(R));
+ }
+ if(O.col){
+  const d=R.p+1,cols=[cst,...names];const tt=L3("Collinearity Diagnostics","Diagnostics de colinéarité","تشخيص التعدد الخطي");
+  const hd=[`<tr><th rowspan="2">${L3("Model","Modèle","النموذج")}</th><th rowspan="2">${L3("Dimension","Dimension","البعد")}</th><th rowspan="2">${L3("Eigenvalue","Valeur propre","القيمة الخاصة")}</th><th rowspan="2">${L3("Condition Index","Index de condition","مؤشر الشرط")}</th><th colspan="${d}">${L3("Variance Proportions","Proportions de la variance","نسب التباين")}</th></tr>`,`<tr>${cols.map(c=>`<th>${bdi(c)}</th>`).join("")}</tr>`];
+  const bd=[...Array(d).keys()].map(k=>`<tr>${k===0?`<td class="g" rowspan="${d}">1</td>`:""}<td class="l">${k+1}</td><td>${sp(R.col.ev[k])}</td><td>${sp(R.col.ci[k])}</td>${R.col.prop[k].map(x=>`<td>${sp(x,2)}</td>`).join("")}</tr>`);
+  h+=block("r-col",tt,tbl(tt+"<sup>a</sup>",hd,bd,[fDep]),GR.colTab());
+ }
+ /* synthèse */
+ const rows=[];const row=(c,v,ok,txt)=>rows.push(`<tr><td class="t">${c}</td><td class="t" style="direction:ltr;text-align:center">${v}</td><td class="t ${ok===true?"good":ok===false?"bad":""}">${txt}</td></tr>`);
+ row(L3("Cases used","Observations utilisées","المشاهدات المستعملة"),"N = "+R.n,R.n>=50+8*R.p,R.n>=50+8*R.p?L3("Enough (N ≥ 50 + 8 × predictors).","Suffisant (N ≥ 50 + 8 × prédicteurs).","كافٍ (N ≥ 50 + 8 × عدد المتغيرات المستقلة)."):L3("Small sample: interpret with care.","Petit échantillon : interpréter avec prudence.","عينة صغيرة : فسّر بحذر."));
+ row(L3("Overall model (F)","Modèle global (F)","النموذج في مجمله (F)"),`F(${R.dfR}, ${R.dfE}) = ${sp(R.F)} ; Sig. = ${sp(R.pF)}`,R.pF<.05,R.pF<.05?L3("Significant.","Significatif.","دال."):L3("Not significant.","Non significatif.","غير دال."));
+ row(L3("Explained variance","Variance expliquée","التباين المفسَّر"),`R² = ${sp(R.R2)}`,null,L3(`${nf(R.R2*100,1)} % of the variance of ${dep}.`,`${nf(R.R2*100,1)} % de la variance de ${dep}.`,`${nf(R.R2*100,1)} % من تباين ${dep}.`)+(R.R2<.1?" "+L3("Very weak effect.","Effet très faible.","أثر ضعيف جدًا."):""));
+ R.coef.slice(1).forEach((c,j)=>row(bdi(names[j]),`B = ${sp(c.b)} ; Bêta = ${sp(c.beta)} ; Sig. = ${sp(c.sig)}`,c.sig<.05,c.sig<.05?(c.b>0?L3("Significant positive effect.","Effet positif significatif.","أثر موجب دال."):L3("Significant negative effect.","Effet négatif significatif.","أثر سالب دال.")):L3("Not significant.","Non significatif.","غير دال.")));
+ if(O.col){const mx=Math.max(...R.coef.slice(1).map(c=>c.vif));row(L3("Collinearity","Colinéarité","التعدد الخطي"),"VIF max = "+sp(mx),mx<10,mx<10?L3("No problem (VIF < 10).","Pas de problème (VIF < 10).","لا مشكلة (VIF < 10)."):L3("Problem (VIF ≥ 10).","Problème (VIF ≥ 10).","مشكلة (VIF ≥ 10)."));}
+ const eq=`${bdi(dep)} = ${sp(R.coef[0].b)}`+R.coef.slice(1).map((c,j)=>` ${c.b<0?"−":"+"} ${sp(Math.abs(c.b))} × ${bdi(names[j])}`).join("");
+ const ts=L3("Summary of the regression","Synthèse de la régression","خلاصة الانحدار");
+ h+=block("r-synth",ts,tbl(ts,[`<tr><th>${t("cCheck")}</th><th>${t("cValue")}</th><th>${t("cConcl")}</th></tr>`],rows)+`<p dir="ltr" style="text-align:center"><b>${eq}</b></p>`,L3("Prediction equation with the unstandardized coefficients B. It only tests a predictive relation: no theory is used here.","Équation de prédiction avec les coefficients non standardisés B. Il s'agit seulement de tester une relation prédictive : aucune théorie n'est mobilisée ici.","معادلة التنبؤ بالمعاملات غير المعيارية B. الأمر يتعلق فقط باختبار علاقة تنبئية : لا تُستعمل أي نظرية هنا."));
+ return h;
+}
+
+/* ---------- branchement dans l'application ---------- */
+const _renderAcp=renderOutput;
+renderOutput=function(){
+ _renderAcp();if(!RESR)return;const out=$("output");if(!RES){out.innerHTML="";BLK=[];}
+ const n0=BLK.length,h=regHtml(),bl=BLK.slice(n0);
+ const toc=`<div class="outblock noprint toc"><h3>${t("rgOut",RESR.ana)} · ${t("toc")}</h3>${bl.map(b=>`<a href="#${b.id}">› ${b.title}</a>`).join("")}</div>`;
+ const wrap=document.createElement("div");wrap.innerHTML=toc+h;
+ if(RES&&RESR.ana<RES.ana)out.prepend(...wrap.childNodes);else out.append(...wrap.childNodes);
+ $("submit").hidden=false;if(LANG==="ar")ltrNums(out.querySelectorAll(".guide, .foot, td.t, p"));
+ out.classList.toggle("hideguide",!$("showGuide").checked);
+ out.querySelectorAll(".toc a").forEach(a=>a.onclick=e=>{e.preventDefault();const el=document.querySelector(a.getAttribute("href"));if(el)el.scrollIntoView({behavior:"smooth"});});
+};
+const _refreshDialog=refreshDialog;refreshDialog=function(){_refreshDialog();refreshRegDialog();};
+const _help=helpHtml;helpHtml=function(){const menu=(a,b)=>`<tr><td><b>${a}</b></td><td>${b}</td></tr>`;
+ return _help()+L3(`<h3>Linear regression (as in SPSS: Analyze > Regression > Linear)</h3><table>${menu("Variables","Dependent (one numeric variable); Independent(s): tick the predictors, for example the saved scores FAC1_1, FAC2_1; Method: Enter")}${menu("Statistics…","Estimates, Confidence intervals (level), Model fit, Descriptives, Collinearity diagnostics")}${menu("Output","Descriptive Statistics · Correlations · Variables Entered/Removed · Model Summary · ANOVA · Coefficients (B, Beta, t, Sig., confidence interval, Tolerance, VIF) · Collinearity Diagnostics · Summary and prediction equation")}</table>`,
+  `<h3>La régression linéaire (comme dans SPSS : Analyse > Régression > Linéaire)</h3><table>${menu("Variables","Dépendant (une variable numérique) ; Variables indépendantes : cochez les prédicteurs, par exemple les scores enregistrés FAC1_1, FAC2_1 ; Méthode : Introduire")}${menu("Statistiques…","Estimations, Intervalles de confiance (niveau), Ajustement du modèle, Caractéristiques, Tests de colinéarité")}${menu("Résultats","Statistiques descriptives · Corrélations · Variables introduites/supprimées · Récapitulatif des modèles · ANOVA · Coefficients (B, Bêta, t, Sig., intervalle de confiance, Tolérance, VIF) · Diagnostics de colinéarité · Synthèse et équation de prédiction")}</table>`,
+  `<h3>الانحدار الخطي (كما في SPSS : Analyse > Régression > Linéaire)</h3><table>${menu("المتغيرات","المتغير التابع (متغير رقمي واحد) ؛ المتغيرات المستقلة : حدّد المتغيرات، مثلًا الدرجات المحفوظة FAC1_1 وFAC2_1 ؛ الطريقة : Introduire")}${menu("الإحصاءات…","التقديرات، مجالات الثقة (المستوى)، جودة توفيق النموذج، الخصائص، تشخيص التعدد الخطي")}${menu("النتائج","الإحصاءات الوصفية · الارتباطات · المتغيرات المدخلة/المحذوفة · ملخص النموذج · ANOVA · المعاملات (B، Bêta، t، Sig.، مجال الثقة، Tolérance، VIF) · تشخيص التعدد الخطي · الخلاصة ومعادلة التنبؤ")}</table>`);};
+const _openSyntax=openSyntax;
+$("paste").onclick=()=>{buildSyntax.alt=null;_openSyntax();};
+$("rgPaste").onclick=()=>{
+ if(!DS){toast(t("needData"));return;}const O=readReg();if(!O.dep){toast(t("rgErrDep"));return;}if(!O.ind.length){toast(t("rgErrInd"));return;}
+ const saved=[O.dep,...O.ind].some(n=>DS.vars.find(v=>v.name===n).saved);
+ buildSyntax.alt=(map,L)=>{
+  const mp=n=>map[n]||n;
+  if(saved)L.push("* "+L3("Run the FACTOR syntax first (with /SAVE REG(ALL)): it creates the FAC variables used here.","Lancez d'abord la syntaxe FACTOR (avec /SAVE REG(ALL)) : elle crée les variables FAC utilisées ici.","شغّل أولًا صيغة FACTOR (مع /SAVE REG(ALL)) : فهي تنشئ المتغيرات FAC المستعملة هنا."));
+  L.push("REGRESSION");if(O.desc)L.push("  /DESCRIPTIVES MEAN STDDEV CORR SIG N");L.push("  /MISSING LISTWISE");
+  const st=[];if(O.est)st.push("COEFF");st.push("OUTS");if(O.ci)st.push("CI("+O.lev+")");if(O.fit)st.push("R ANOVA");if(O.col)st.push("COLLIN TOL");
+  L.push("  /STATISTICS "+st.join(" "),"  /CRITERIA=PIN(.05) POUT(.10)","  /NOORIGIN","  /DEPENDENT "+mp(O.dep));
+  wrap("  /METHOD=ENTER",O.ind.map(mp),"    ").forEach(x=>L.push(x));L[L.length-1]+=".";
+ };
+ const F=synFile();$("synModal").hidden=false;$("synPath").hidden=false;$("synOut").hidden=true;$("synErr").textContent="";
+ $("synSteps").innerHTML=(F.pasted?[t("synPasted",`<b dir="ltr">${esc(F.name)}</b>`)]:[]).concat([t("synS1",`<b dir="ltr">${esc(F.name)}</b>`),t("synS2"),t("synS3"),t("synS4")]).map(s=>`<li>${s}</li>`).join("");
+};
+$("pFac").onclick=()=>setProc("fac");$("pReg").onclick=()=>setProc("reg");
+$("rgOk").onclick=runReg;$("rgReset").onclick=regReset;
+$("rgAll").onclick=()=>document.querySelectorAll("#rgList input").forEach(i=>i.checked=i.value!==$("rgDep").value);
+$("rgNone").onclick=()=>document.querySelectorAll("#rgList input").forEach(i=>i.checked=false);
+$("clearOut").onclick=()=>{RES=null;RESR=null;renderOutput();};
+$("clear").onclick=()=>{if(!confirm(t("confirmClear")))return;DS=null;RES=null;RESR=null;ANA=0;$("dmsg").textContent="";$("lsheet").hidden=true;refreshAll();};
+(function(){let pr="fac";try{pr=localStorage.getItem("acp-proc")||"fac";}catch(e){}setProc(pr==="reg"?"reg":"fac");})();
+applyLang();
+const _setData=setData;setData=function(d){RESR=null;_setData(d);};
 </script>
 </body></html>
