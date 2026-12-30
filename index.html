@@ -1438,4 +1438,191 @@ $("clear").onclick=()=>{if(!confirm(t("confirmClear")))return;DS=null;RES=null;R
 applyLang();
 const _setData=setData;setData=function(d){RESR=null;_setData(d);};
 </script>
+<script>
+/* ====================== STATISTIQUES DESCRIPTIVES (Analyse > Statistiques descriptives > Descriptives) et DISPERSION SIMPLE (Graphiques > Dispersion/Points > Dispersion simple) ====================== */
+Object.assign(I18N,{
+procT:["Procedure (as in the SPSS Analyze and Graphs menus)","Procédure (comme dans les menus Analyse et Graphiques de SPSS)","الإجراء (كما في قائمتي Analyse و Graphiques في SPSS)"],
+procDesc:["Descriptive Statistics › Descriptives","Statistiques descriptives › Descriptives","Statistiques descriptives › الإحصاءات الوصفية"],
+procScat:["Graphs › Scatter/Dot › Simple Scatter","Graphiques › Dispersion/Points › Dispersion simple","Graphiques › مخطط الانتشار البسيط"]
+});
+let RESD=null,RESS=null,EXN=0;
+const DSV={
+ card:(id,title,inner,okId,pasteId,resetId)=>`<div class="card" id="${id}" hidden><h2>${title}</h2><p class="aide" id="${id}NoData">${t("needData")}</p>${inner}<div class="row" style="margin-top:12px"><button class="btn" id="${okId}">OK</button><button class="btn sec" id="${pasteId}">${t("paste")}</button><button class="btn sec" id="${resetId}">${t("reset")}</button></div></div>`
+};
+function numVars(){return DS?DS.vars.filter(v=>v.num):[];}
+function buildExtCards(){
+ const an=$("view-analysis");
+ const desc=`<div class="row" style="justify-content:space-between;align-items:center"><div class="sub">${L3("Variable(s):","Variable(s) :","المتغيرات :")}</div><div class="row"><button class="btn sec" id="dsAll">${t("selAll")}</button><button class="btn sec" id="dsNone">${t("selNone")}</button></div></div>
+  <div class="vlist" id="dsList"></div>
+  <label style="display:block;margin-top:8px"><input type="checkbox" id="dsZ"> <span>${L3("Save standardized values as variables","Enregistrer des valeurs standardisées dans des variables","حفظ القيم المعيارية في متغيرات")}</span></label>
+  <details class="sd" id="dDsOpt"><summary>${L3("Options…","Options…","الخيارات…")}</summary><div class="in opts">
+   <label><input type="checkbox" id="dsMean" checked><span>${L3("Mean","Moyenne","المتوسط")}</span></label>
+   <label><input type="checkbox" id="dsSum"><span>${L3("Sum","Somme","المجموع")}</span></label>
+   <fieldset><legend>${L3("Dispersion","Dispersion","التشتت")}</legend>
+    <label><input type="checkbox" id="dsSd" checked><span>${L3("Std. deviation","Ecart type","الانحراف المعياري")}</span></label>
+    <label><input type="checkbox" id="dsMin" checked><span>${L3("Minimum","Minimum","القيمة الدنيا")}</span></label>
+    <label><input type="checkbox" id="dsVar"><span>${L3("Variance","Variance","التباين")}</span></label>
+    <label><input type="checkbox" id="dsMax" checked><span>${L3("Maximum","Maximum","القيمة العليا")}</span></label>
+    <label><input type="checkbox" id="dsRange"><span>${L3("Range","Plage","المدى")}</span></label>
+    <label><input type="checkbox" id="dsSe"><span>${L3("S.E. mean","E.S Moyenne","الخطأ المعياري للمتوسط")}</span></label></fieldset>
+   <fieldset><legend>${L3("Characterize Posterior Distribution","Caractériser la distribution","وصف التوزيع")}</legend>
+    <label><input type="checkbox" id="dsKurt"><span>${L3("Kurtosis","Kurtosis","التفلطح")}</span></label>
+    <label><input type="checkbox" id="dsSkew"><span>${L3("Skewness","Asymétrie","الالتواء")}</span></label></fieldset>
+   <label><input type="checkbox" id="dsCv"><span>${L3("Coefficient of variation (not in SPSS)","Coefficient de variation (hors boîte SPSS)","معامل الاختلاف (خارج نافذة SPSS)")}</span></label>
+  </div></details>`;
+ const scat=`<label class="f"><span>${L3("Y Axis:","Axe des Y :","المحور العمودي (Y) :")}</span><select id="scY"></select></label>
+  <label class="f"><span>${L3("X Axis:","Axe des X :","المحور الأفقي (X) :")}</span><select id="scX"></select></label>
+  <label class="f"><span>${L3("Set Markers by:","Définir les marques par :","تمييز النقاط حسب :")}</span><select id="scM"></select></label>
+  <label class="f"><span>${L3("Label Cases by:","Etiqueter les observations par :","تسمية المشاهدات حسب :")}</span><select id="scL"></select></label>
+  <details class="sd" id="dScOpt"><summary>${L3("Options…","Options…","الخيارات…")}</summary><div class="in opts">
+   <label><input type="checkbox" id="scShow" checked><span>${L3("Display chart with case labels","Afficher le graphique avec les libellés d'observations","عرض المخطط مع أسماء المشاهدات")}</span></label>
+   <label><input type="checkbox" id="scZero" checked><span>${L3("Reference lines at 0 (not in SPSS)","Lignes de référence en 0 (hors boîte SPSS)","خطا مرجع عند 0 (خارج نافذة SPSS)")}</span></label>
+  </div></details>`;
+ an.insertAdjacentHTML("beforeend",DSV.card("procDescCard",L3("Descriptives","Descriptives","الإحصاءات الوصفية"),desc,"dsOk","dsPaste","dsReset"));
+ an.insertAdjacentHTML("beforeend",DSV.card("procScatCard",L3("Simple Scatterplot","Nuage de points simple","مخطط الانتشار البسيط"),scat,"scOk","scPaste","scReset"));
+ const bar=document.querySelector(".procbar .row");
+ bar.insertAdjacentHTML("beforeend",`<button class="btn sec" id="pDesc" data-t="procDesc"></button><button class="btn sec" id="pScat" data-t="procScat"></button>`);
+}
+buildExtCards();
+function refreshExtDialogs(){
+ ["procDescCard","procScatCard"].forEach(id=>{$(id+"NoData").hidden=!!DS;});
+ ["dsOk","dsPaste","scOk","scPaste"].forEach(id=>{$(id).disabled=!DS;});
+ const keep=new Set(Array.from(document.querySelectorAll("#dsList input:checked")).map(i=>i.value));const l=$("dsList");l.innerHTML="";
+ numVars().forEach(v=>{const lb=document.createElement("label");lb.innerHTML=`<input type="checkbox" value="${esc(v.name)}"${keep.has(v.name)?" checked":""}> <span>${bdi(v.name)}${v.label?` <small>${bdi(v.label)}</small>`:""}</span>`;l.appendChild(lb);});
+ const fill=(id,list,none)=>{const s=$(id),old=s.value;s.innerHTML=none?`<option value="">${t("none")}</option>`:"";list.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+(v.label?" ["+v.label+"]":"");s.appendChild(o);});if(list.some(v=>v.name===old))s.value=old;};
+ const nv=numVars(),all=DS?DS.vars:[];
+ fill("scY",nv,true);fill("scX",nv,true);fill("scM",all,true);fill("scL",all,true);
+ /* propositions par défaut : scores FAC2 en Y et FAC1 en X, variable texte pour les étiquettes */
+ if(DS){const f1=nv.find(v=>/^FAC1_/i.test(v.name)),f2=nv.find(v=>/^FAC2_/i.test(v.name)),tx=all.find(v=>!v.num);
+  if(!$("scY").value&&f2)$("scY").value=f2.name;if(!$("scX").value&&f1)$("scX").value=f1.name;if(!$("scL").value&&tx)$("scL").value=tx.name;}
+}
+const _setProcExt=setProc;
+setProc=function(pr){
+ _setProcExt(pr==="desc"||pr==="scat"?"none":pr);
+ $("procDescCard").hidden=pr!=="desc";$("procScatCard").hidden=pr!=="scat";
+ $("pDesc").className=pr==="desc"?"btn":"btn sec";$("pScat").className=pr==="scat"?"btn":"btn sec";
+ try{localStorage.setItem("acp-proc",pr);}catch(e){}
+ if(pr==="desc"||pr==="scat")refreshExtDialogs();
+};
+/* ---------- calculs ---------- */
+function descRun(names,O){
+ const rows=[];const vs=names.map(n=>DS.vars.find(v=>v.name===n));
+ const nAll=DS.vars[0].vals.length;const okRow=[...Array(nAll).keys()].filter(i=>vs.every(v=>isFinite(v.vals[i])));
+ vs.forEach(v=>{const x=v.vals.map(Number).filter(a=>isFinite(a));const n=x.length;const m=x.reduce((a,b)=>a+b,0)/n;
+  const ss=x.reduce((a,b)=>a+(b-m)*(b-m),0),vr=ss/(n-1),sd=Math.sqrt(vr);
+  const m3=x.reduce((a,b)=>a+Math.pow(b-m,3),0)/n,m2=ss/n,m4=x.reduce((a,b)=>a+Math.pow(b-m,4),0)/n;
+  const g1=m3/Math.pow(m2,1.5),G1=n>2?g1*Math.sqrt(n*(n-1))/(n-2):NaN,seS=n>2?Math.sqrt(6*n*(n-1)/((n-2)*(n+1)*(n+3))):NaN;
+  const G2=n>3?((n+1)*(m4/(m2*m2))-3*(n-1))*(n-1)/((n-2)*(n-3)):NaN,seK=n>3?2*seS*Math.sqrt((n*n-1)/((n-3)*(n+5))):NaN;
+  rows.push({v,n,min:Math.min(...x),max:Math.max(...x),sum:x.reduce((a,b)=>a+b,0),m,se:sd/Math.sqrt(n),sd,vr,range:Math.max(...x)-Math.min(...x),skew:G1,seS,kurt:G2,seK,cv:sd/m*100,dec:decOf(v)});});
+ return {rows,nList:okRow.length,O,names};
+}
+function decOf(v){let d=0;v.vals.forEach(a=>{if(isFinite(a)){const s=String(a);const k=s.indexOf(".");if(k>=0)d=Math.max(d,Math.min(4,s.length-k-1));}});return d;}
+function fx(x,d){if(!isFinite(x))return "";return LANG==="en"?x.toFixed(d):x.toFixed(d).replace(".",",");}
+function descReset(){document.querySelectorAll("#dsList input").forEach(i=>i.checked=false);["dsMean","dsSd","dsMin","dsMax"].forEach(i=>$(i).checked=true);["dsSum","dsVar","dsRange","dsSe","dsKurt","dsSkew","dsCv","dsZ"].forEach(i=>$(i).checked=false);$("dDsOpt").open=false;}
+function readDesc(){const o={};["dsMean","dsSum","dsSd","dsMin","dsVar","dsMax","dsRange","dsSe","dsKurt","dsSkew","dsCv","dsZ"].forEach(i=>o[i]=$(i).checked);o.names=Array.from(document.querySelectorAll("#dsList input:checked")).map(i=>i.value);return o;}
+function runDesc(){
+ if(!DS){toast(t("needData"));return;}const O=readDesc();
+ if(!O.names.length){toast(L3("Tick at least one variable.","Cochez au moins une variable.","حدّد متغيرًا واحدًا على الأقل."));return;}
+ const R=descRun(O.names,O);EXN++;R.ana=EXN;RESD=R;
+ if(O.dsZ){R.saved=[];R.rows.forEach(r=>{let nm="Z"+r.v.name;while(DS.vars.some(v=>v.name.toLowerCase()===nm.toLowerCase()))nm+="_";DS.vars.push({name:nm,label:L3("Zscore: ","Score Z : ","القيمة المعيارية : ")+r.v.name,num:true,vals:r.v.vals.map(a=>isFinite(a)?(a-r.m)/r.sd:NaN),vlab:{}});R.saved.push(nm);});loadedMsg();refreshData();refreshDialog();}
+ renderOutput();toast(t("done"),5000);show("output");
+}
+function descHtml(){
+ const R=RESD,O=R.O;const ti=L3("Descriptive Statistics","Statistiques descriptives","الإحصاءات الوصفية");
+ const cols=[["n","N",()=>""]];
+ const H=[];H.push(`<th></th><th>N</th>`);
+ const C=[];if(O.dsRange)C.push(["range",L3("Range","Plage","المدى")]);if(O.dsMin)C.push(["min",L3("Minimum","Minimum","القيمة الدنيا")]);if(O.dsMax)C.push(["max",L3("Maximum","Maximum","القيمة العليا")]);if(O.dsSum)C.push(["sum",L3("Sum","Somme","المجموع")]);
+ if(O.dsMean)C.push(["m",L3("Mean","Moyenne","المتوسط")]);if(O.dsSe)C.push(["se",L3("Std. Error of Mean","E.S. Moyenne","الخطأ المعياري للمتوسط")]);if(O.dsSd)C.push(["sd",L3("Std. Deviation","Ecart type","الانحراف المعياري")]);if(O.dsVar)C.push(["vr",L3("Variance","Variance","التباين")]);
+ if(O.dsSkew){C.push(["skew",L3("Skewness","Asymétrie","الالتواء")]);C.push(["seS",L3("Std. Error","Erreur std","الخطأ المعياري")]);}
+ if(O.dsKurt){C.push(["kurt","Kurtosis"]);C.push(["seK",L3("Std. Error","Erreur std","الخطأ المعياري")]);}
+ if(O.dsCv)C.push(["cv",L3("CV (%)","CV (%)","معامل الاختلاف (%)")]);
+ const decs=r=>({range:r.dec,min:r.dec,max:r.dec,sum:r.dec,m:r.dec+2,se:r.dec+3,sd:r.dec+3,vr:r.dec+3,skew:3,seS:3,kurt:3,seK:3,cv:1});
+ const hd=[`<tr><th></th><th>N</th>${C.map(c=>`<th>${c[1]}</th>`).join("")}</tr>`];
+ const bd=R.rows.map(r=>{const D=decs(r);return `<tr><td class="l">${bdi(r.v.name)}</td><td>${r.n}</td>${C.map(c=>`<td>${sp(r[c[0]],Math.min(D[c[0]],c[0]==="vr"?3:6))}</td>`).join("")}</tr>`;});
+ bd.push(`<tr><td class="l">${L3("Valid N (listwise)","N valide (liste)","N الصالح (حسب القائمة)")}</td><td>${R.nList}</td>${C.map(()=>"<td></td>").join("")}</tr>`);
+ let g=L3(`N is the number of valid values of each variable; Valid N (listwise) = ${R.nList} counts the cases with no missing value on any of the variables. If N equals the number of rows of the file, there is no missing value.`,
+  `N est le nombre de valeurs valides de chaque variable ; N valide (liste) = ${R.nList} compte les observations sans aucune valeur manquante sur les variables choisies. Si N est égal au nombre de lignes du fichier, il n'y a pas de valeur manquante.`,
+  `N هو عدد القيم الصالحة لكل متغير ؛ و N الصالح (حسب القائمة) = ${R.nList} يعد المشاهدات التي لا تحتوي على أي قيمة مفقودة في المتغيرات المختارة. إذا كان N مساويًا لعدد أسطر الملف فلا توجد قيمة مفقودة.`);
+ if(O.dsCv)g+=" "+L3("CV = Std. deviation ÷ Mean × 100 compares the dispersion of variables measured in different units.","CV = Ecart type ÷ Moyenne × 100 permet de comparer la dispersion de variables mesurées dans des unités différentes.","معامل الاختلاف = الانحراف المعياري ÷ المتوسط × 100، يسمح بمقارنة تشتت متغيرات مقاسة بوحدات مختلفة.");
+ let h=block("d-desc",ti,tbl(ti,hd,bd),g);
+ if(R.saved&&R.saved.length)h+=block("d-z",L3("Standardized values","Valeurs standardisées","القيم المعيارية"),`<p class="msg">${L3("Variables created: ","Variables créées : ","المتغيرات المنشأة : ")}${R.saved.map(bdi).join(", ")}</p>`);
+ return h;
+}
+/* ---------- nuage de points ---------- */
+function scatReset(){["scY","scX","scM","scL"].forEach(i=>$(i).value="");$("scShow").checked=true;$("scZero").checked=true;$("dScOpt").open=false;}
+function readScat(){return {y:$("scY").value,x:$("scX").value,m:$("scM").value,l:$("scL").value,show:$("scShow").checked,zero:$("scZero").checked};}
+function runScat(){
+ if(!DS){toast(t("needData"));return;}const O=readScat();
+ if(!O.y||!O.x){toast(L3("Choose a variable for the Y axis and for the X axis.","Choisissez une variable pour l'axe des Y et pour l'axe des X.","اختر متغيرًا للمحور العمودي وآخر للمحور الأفقي."));return;}
+ const vy=DS.vars.find(v=>v.name===O.y),vx=DS.vars.find(v=>v.name===O.x),vm=O.m?DS.vars.find(v=>v.name===O.m):null,vl=O.l?DS.vars.find(v=>v.name===O.l):null;
+ const pts=[];vx.vals.forEach((a,i)=>{const b=vy.vals[i];if(isFinite(a)&&isFinite(b))pts.push({x:+a,y:+b,lab:vl?lblOf(vl,i):"",grp:vm?lblOf(vm,i):""});});
+ if(pts.length<2){toast(t("rgErrN"));return;}
+ EXN++;RESS={O,vx,vy,vm,vl,pts,ana:EXN};renderOutput();toast(t("done"),5000);show("output");
+}
+function lblOf(v,i){const a=v.vals[i];if(v.vlab&&v.vlab[a]!==undefined)return String(v.vlab[a]);return a===undefined||a===null||(typeof a==="number"&&!isFinite(a))?"":String(a);}
+function nice(lo,hi){const span=hi-lo||1;const raw=span/6,p=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw);return {lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st};}
+function scatSvg(R){
+ const W=760,Hh=560,ml=86,mr=24,mt=50,mb=74;const P=R.pts;
+ const ax=nice(Math.min(...P.map(p=>p.x)),Math.max(...P.map(p=>p.x))),ay=nice(Math.min(...P.map(p=>p.y)),Math.max(...P.map(p=>p.y)));
+ const X=v=>ml+(W-ml-mr)*(v-ax.lo)/(ax.hi-ax.lo),Y=v=>mt+(Hh-mt-mb)*(1-(v-ay.lo)/(ay.hi-ay.lo));
+ const pal=["#e07b00","#1f6fb5","#2e9e44","#c0392b","#8e44ad","#16a085","#b7950b","#555"];const grps=[...new Set(P.map(p=>p.grp))];
+ const PL=[];const dec=st=>st>=1?0:Math.min(3,Math.ceil(-Math.log10(st)));
+ let s=`<svg class="chart" direction="ltr" style="direction:ltr" viewBox="0 0 ${W} ${Hh}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${Hh}" fill="#fff"/>`;
+ s+=`<text x="${W/2}" y="24" text-anchor="middle" font-size="19" font-weight="bold"${LANG==="ar"?' direction="rtl" unicode-bidi="embed"':""}>${esc(L3("Simple Scatter of ","Nuage de points simple de ","مخطط انتشار ")+(LANG==="ar"?"\u2066"+R.vy.name+"\u2069":R.vy.name)+L3(" by "," par "," حسب ")+(LANG==="ar"?"\u2066"+R.vx.name+"\u2069":R.vx.name))}</text>`;
+ for(let v=ax.lo;v<=ax.hi+1e-9;v+=ax.st){s+=`<line x1="${X(v)}" y1="${mt}" x2="${X(v)}" y2="${Hh-mb}" stroke="#dcdcdc"/><text x="${X(v)}" y="${Hh-mb+22}" text-anchor="middle" font-size="15">${fx(v,dec(ax.st))}</text>`;}
+ for(let v=ay.lo;v<=ay.hi+1e-9;v+=ay.st){s+=`<line x1="${ml}" y1="${Y(v)}" x2="${W-mr}" y2="${Y(v)}" stroke="#dcdcdc"/><text x="${ml-8}" y="${Y(v)+5}" text-anchor="end" font-size="15">${fx(v,dec(ay.st))}</text>`;}
+ s+=`<rect x="${ml}" y="${mt}" width="${W-ml-mr}" height="${Hh-mt-mb}" fill="none" stroke="#333"/>`;
+ if(R.O.zero){if(ax.lo<0&&ax.hi>0)s+=`<line x1="${X(0)}" y1="${mt}" x2="${X(0)}" y2="${Hh-mb}" stroke="#1f3a5f" stroke-width="2"/>`;if(ay.lo<0&&ay.hi>0)s+=`<line x1="${ml}" y1="${Y(0)}" x2="${W-mr}" y2="${Y(0)}" stroke="#1f3a5f" stroke-width="2"/>`;}
+ P.forEach(p=>{const c=R.vm?pal[grps.indexOf(p.grp)%pal.length]:pal[0];s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="${c}" stroke="#333" stroke-width="1"/>`;
+  if(R.O.show&&p.lab){const right=X(p.x)>W-150,w=p.lab.length*7.6+4,x0=right?X(p.x)-9-w:X(p.x)+9;let yy=Y(p.y)-8;
+   for(const dy of [-8,16,-24,30,-40,44]){yy=Y(p.y)+dy;if(!PL.some(b=>x0<b[0]+b[2]&&x0+w>b[0]&&yy-12<b[1]&&yy>b[1]-12))break;}
+   PL.push([x0,yy,w]);s+=`<text x="${right?x0+w:x0}" y="${yy}" text-anchor="${right?"end":"start"}" font-size="14" fill="#111">${esc(p.lab)}</text>`;}});
+ s+=`<text x="${(ml+W-mr)/2}" y="${Hh-18}" text-anchor="middle" font-size="17" font-weight="bold">${esc(R.vx.name+(R.vx.label?" ("+R.vx.label+")":""))}</text>`;
+ s+=`<text transform="translate(24,${(mt+Hh-mb)/2}) rotate(-90)" text-anchor="middle" font-size="17" font-weight="bold">${esc(R.vy.name+(R.vy.label?" ("+R.vy.label+")":""))}</text>`;
+ if(R.vm){grps.forEach((g,i)=>{s+=`<circle cx="${W-mr-150}" cy="${mt+18+i*20}" r="6" fill="${pal[i%pal.length]}" stroke="#333"/><text x="${W-mr-138}" y="${mt+23+i*20}" font-size="14">${esc(g||"—")}</text>`;});}
+ return s+"</svg>";
+}
+function scatHtml(){
+ const R=RESS;const ti=L3("Graph","Graphique","المخطط");
+ const g=L3(`Each point is a case (${R.pts.length} cases). Points close to each other have similar values on the two variables. With component scores, the reference lines at 0 separate the cases above and below the average.`,
+  `Chaque point est une observation (${R.pts.length} observations). Deux points proches ont des valeurs voisines sur les deux variables. Avec des scores de composantes, les lignes de référence en 0 séparent les observations au-dessus et au-dessous de la moyenne.`,
+  `كل نقطة مشاهدة (${R.pts.length} مشاهدة). النقطتان المتقاربتان لهما قيم متقاربة على المتغيرين. مع درجات المكونات، يفصل الخطان المرجعيان عند 0 بين المشاهدات التي تفوق المتوسط والتي تقل عنه.`);
+ return block("s-scat",ti,scatSvg(R),g);
+}
+/* ---------- branchement ---------- */
+const _renderExt=renderOutput;
+renderOutput=function(){
+ _renderExt();refreshExtDialogs();
+ const out=$("output");if(!RES&&!RESR&&(RESD||RESS))out.innerHTML="";
+ [[RESD,descHtml,L3("Descriptives","Descriptives","الإحصاءات الوصفية")],[RESS,scatHtml,L3("Graph","Graphique","المخطط")]].forEach(([R,f,nm])=>{if(!R)return;
+  const n0=BLK.length,h=f(),bl=BLK.slice(n0);
+  const toc=`<div class="outblock noprint toc"><h3>${nm} · ${L3("analysis","analyse","التحليل")} ${R.ana} · ${t("toc")}</h3>${bl.map(b=>`<a href="#${b.id}">› ${b.title}</a>`).join("")}</div>`;
+  const w=document.createElement("div");w.innerHTML=toc+h;out.append(...w.childNodes);});
+ if(RESD||RESS){$("submit").hidden=false;if(LANG==="ar")ltrNums(out.querySelectorAll(".guide, .foot, td.t, p"));out.classList.toggle("hideguide",!$("showGuide").checked);
+  out.querySelectorAll(".toc a").forEach(a=>a.onclick=e=>{e.preventDefault();const el=document.querySelector(a.getAttribute("href"));if(el)el.scrollIntoView({behavior:"smooth"});});}
+};
+const _refreshDialogExt=refreshDialog;refreshDialog=function(){_refreshDialogExt();refreshExtDialogs();};
+const _helpExt=helpHtml;helpHtml=function(){const menu=(a,b)=>`<tr><td><b>${a}</b></td><td>${b}</td></tr>`;
+ return _helpExt()+L3(`<h3>Descriptives (as in SPSS: Analyze > Descriptive Statistics > Descriptives)</h3><table>${menu("Variable(s)","tick the numeric variables")}${menu("Options…","Mean, Sum, Std. deviation, Minimum, Variance, Maximum, Range, S.E. mean, Kurtosis, Skewness")}</table><h3>Simple scatter (as in SPSS: Graphs > Legacy Dialogs > Scatter/Dot > Simple Scatter)</h3><table>${menu("Axes","Y Axis and X Axis: two numeric variables, for example FAC2_1 and FAC1_1")}${menu("Label Cases by","a text variable (for example the names of the cases)")}${menu("Options…","Display chart with case labels")}</table>`,
+  `<h3>Descriptives (comme dans SPSS : Analyse > Statistiques descriptives > Descriptives)</h3><table>${menu("Variable(s)","cochez les variables numériques")}${menu("Options…","Moyenne, Somme, Ecart type, Minimum, Variance, Maximum, Plage, E.S Moyenne, Kurtosis, Asymétrie")}</table><h3>Dispersion simple (comme dans SPSS : Graphiques > Boîtes de dialogue ancienne version > Dispersion/Points > Dispersion simple)</h3><table>${menu("Axes","Axe des Y et Axe des X : deux variables numériques, par exemple FAC2_1 et FAC1_1")}${menu("Etiqueter les observations par","une variable texte (par exemple le nom des observations)")}${menu("Options…","Afficher le graphique avec les libellés d'observations")}</table>`,
+  `<h3>الإحصاءات الوصفية (كما في SPSS : Analyse > Statistiques descriptives > Descriptives)</h3><table>${menu("المتغيرات","حدّد المتغيرات الرقمية")}${menu("الخيارات…","المتوسط، المجموع، الانحراف المعياري، القيمة الدنيا، التباين، القيمة العليا، المدى، الخطأ المعياري للمتوسط، التفلطح، الالتواء")}</table><h3>مخطط الانتشار البسيط (كما في SPSS : Graphiques > Dispersion/Points > Dispersion simple)</h3><table>${menu("المحاور","المحور العمودي والمحور الأفقي : متغيران رقميان، مثل FAC2_1 و FAC1_1")}${menu("تسمية المشاهدات حسب","متغير نصي (مثل أسماء المشاهدات)")}${menu("الخيارات…","عرض المخطط مع أسماء المشاهدات")}</table>`);};
+$("dsPaste").onclick=()=>{if(!DS){toast(t("needData"));return;}const O=readDesc();if(!O.names.length){toast(L3("Tick at least one variable.","Cochez au moins une variable.","حدّد متغيرًا واحدًا على الأقل."));return;}
+ buildSyntax.alt=(map,L)=>{const mp=n=>map[n]||n;const st=[];if(O.dsMean)st.push("MEAN");if(O.dsSum)st.push("SUM");if(O.dsSd)st.push("STDDEV");if(O.dsVar)st.push("VARIANCE");if(O.dsRange)st.push("RANGE");if(O.dsMin)st.push("MIN");if(O.dsMax)st.push("MAX");if(O.dsSe)st.push("SEMEAN");if(O.dsKurt)st.push("KURTOSIS");if(O.dsSkew)st.push("SKEWNESS");
+  wrap(O.dsZ?"DESCRIPTIVES VARIABLES=":"DESCRIPTIVES VARIABLES=",O.names.map(mp),"    ").forEach(x=>L.push(x));if(O.dsZ)L.push("  /SAVE");L.push("  /STATISTICS="+st.join(" ")+".");};
+ const F=synFile();$("synModal").hidden=false;$("synPath").hidden=false;$("synOut").hidden=true;$("synErr").textContent="";
+ $("synSteps").innerHTML=(F.pasted?[t("synPasted",`<b dir="ltr">${esc(F.name)}</b>`)]:[]).concat([t("synS1",`<b dir="ltr">${esc(F.name)}</b>`),t("synS2"),t("synS3"),t("synS4")]).map(s=>`<li>${s}</li>`).join("");};
+$("scPaste").onclick=()=>{if(!DS){toast(t("needData"));return;}const O=readScat();if(!O.y||!O.x){toast(L3("Choose a variable for the Y axis and for the X axis.","Choisissez une variable pour l'axe des Y et pour l'axe des X.","اختر متغيرًا للمحور العمودي وآخر للمحور الأفقي."));return;}
+ buildSyntax.alt=(map,L)=>{const mp=n=>map[n]||n;L.push(`GRAPH`,`  /SCATTERPLOT(BIVAR)=${mp(O.x)} WITH ${mp(O.y)}${O.m?" BY "+mp(O.m):""}${O.l?" BY "+mp(O.l)+" (NAME)":""}`,`  /MISSING=LISTWISE.`);};
+ const F=synFile();$("synModal").hidden=false;$("synPath").hidden=false;$("synOut").hidden=true;$("synErr").textContent="";
+ $("synSteps").innerHTML=(F.pasted?[t("synPasted",`<b dir="ltr">${esc(F.name)}</b>`)]:[]).concat([t("synS1",`<b dir="ltr">${esc(F.name)}</b>`),t("synS2"),t("synS3"),t("synS4")]).map(s=>`<li>${s}</li>`).join("");};
+$("pDesc").onclick=()=>setProc("desc");$("pScat").onclick=()=>setProc("scat");
+$("dsOk").onclick=runDesc;$("dsReset").onclick=descReset;$("scOk").onclick=runScat;$("scReset").onclick=scatReset;
+$("dsAll").onclick=()=>document.querySelectorAll("#dsList input").forEach(i=>i.checked=true);$("dsNone").onclick=()=>document.querySelectorAll("#dsList input").forEach(i=>i.checked=false);
+$("clearOut").onclick=()=>{RES=null;RESR=null;RESD=null;RESS=null;renderOutput();};
+const _clearExt=$("clear").onclick;$("clear").onclick=()=>{if(!confirm(t("confirmClear")))return;DS=null;RES=null;RESR=null;RESD=null;RESS=null;ANA=0;EXN=0;$("dmsg").textContent="";$("lsheet").hidden=true;refreshAll();};
+const _setDataExt=setData;setData=function(d){RESD=null;RESS=null;_setDataExt(d);};
+(function(){let pr="fac";try{pr=localStorage.getItem("acp-proc")||"fac";}catch(e){}setProc(["fac","reg","desc","scat"].includes(pr)?pr:"fac");})();
+applyLang();
+</script>
+
 </body></html>
