@@ -1481,7 +1481,7 @@ function buildExtCards(){
  an.insertAdjacentHTML("beforeend",DSV.card("procDescCard",L3("Descriptives","Descriptives","الإحصاءات الوصفية"),desc,"dsOk","dsPaste","dsReset"));
  an.insertAdjacentHTML("beforeend",DSV.card("procScatCard",L3("Simple Scatterplot","Nuage de points simple","مخطط الانتشار البسيط"),scat,"scOk","scPaste","scReset"));
  const bar=document.querySelector(".procbar .row");
- bar.insertAdjacentHTML("beforeend",`<button class="btn sec" id="pDesc" data-t="procDesc"></button><button class="btn sec" id="pScat" data-t="procScat"></button>`);
+ if(!$("pDesc"))bar.insertAdjacentHTML("beforeend",`<button class="btn sec" id="pDesc" data-t="procDesc"></button><button class="btn sec" id="pScat" data-t="procScat"></button>`);
 }
 buildExtCards();
 function refreshExtDialogs(){
@@ -1606,6 +1606,7 @@ const _helpExt=helpHtml;helpHtml=function(){const menu=(a,b)=>`<tr><td><b>${a}</
  return _helpExt()+L3(`<h3>Descriptives (as in SPSS: Analyze > Descriptive Statistics > Descriptives)</h3><table>${menu("Variable(s)","tick the numeric variables")}${menu("Options…","Mean, Sum, Std. deviation, Minimum, Variance, Maximum, Range, S.E. mean, Kurtosis, Skewness")}</table><h3>Simple scatter (as in SPSS: Graphs > Legacy Dialogs > Scatter/Dot > Simple Scatter)</h3><table>${menu("Axes","Y Axis and X Axis: two numeric variables, for example FAC2_1 and FAC1_1")}${menu("Label Cases by","a text variable (for example the names of the cases)")}${menu("Options…","Display chart with case labels")}</table>`,
   `<h3>Descriptives (comme dans SPSS : Analyse > Statistiques descriptives > Descriptives)</h3><table>${menu("Variable(s)","cochez les variables numériques")}${menu("Options…","Moyenne, Somme, Ecart type, Minimum, Variance, Maximum, Plage, E.S Moyenne, Kurtosis, Asymétrie")}</table><h3>Dispersion simple (comme dans SPSS : Graphiques > Boîtes de dialogue ancienne version > Dispersion/Points > Dispersion simple)</h3><table>${menu("Axes","Axe des Y et Axe des X : deux variables numériques, par exemple FAC2_1 et FAC1_1")}${menu("Etiqueter les observations par","une variable texte (par exemple le nom des observations)")}${menu("Options…","Afficher le graphique avec les libellés d'observations")}</table>`,
   `<h3>الإحصاءات الوصفية (كما في SPSS : Analyse > Statistiques descriptives > Descriptives)</h3><table>${menu("المتغيرات","حدّد المتغيرات الرقمية")}${menu("الخيارات…","المتوسط، المجموع، الانحراف المعياري، القيمة الدنيا، التباين، القيمة العليا، المدى، الخطأ المعياري للمتوسط، التفلطح، الالتواء")}</table><h3>مخطط الانتشار البسيط (كما في SPSS : Graphiques > Dispersion/Points > Dispersion simple)</h3><table>${menu("المحاور","المحور العمودي والمحور الأفقي : متغيران رقميان، مثل FAC2_1 و FAC1_1")}${menu("تسمية المشاهدات حسب","متغير نصي (مثل أسماء المشاهدات)")}${menu("الخيارات…","عرض المخطط مع أسماء المشاهدات")}</table>`);};
+function bindExt(){
 $("dsPaste").onclick=()=>{if(!DS){toast(t("needData"));return;}const O=readDesc();if(!O.names.length){toast(L3("Tick at least one variable.","Cochez au moins une variable.","حدّد متغيرًا واحدًا على الأقل."));return;}
  buildSyntax.alt=(map,L)=>{const mp=n=>map[n]||n;const st=[];if(O.dsMean)st.push("MEAN");if(O.dsSum)st.push("SUM");if(O.dsSd)st.push("STDDEV");if(O.dsVar)st.push("VARIANCE");if(O.dsRange)st.push("RANGE");if(O.dsMin)st.push("MIN");if(O.dsMax)st.push("MAX");if(O.dsSe)st.push("SEMEAN");if(O.dsKurt)st.push("KURTOSIS");if(O.dsSkew)st.push("SKEWNESS");
   wrap(O.dsZ?"DESCRIPTIVES VARIABLES=":"DESCRIPTIVES VARIABLES=",O.names.map(mp),"    ").forEach(x=>L.push(x));if(O.dsZ)L.push("  /SAVE");L.push("  /STATISTICS="+st.join(" ")+".");};
@@ -1618,11 +1619,30 @@ $("scPaste").onclick=()=>{if(!DS){toast(t("needData"));return;}const O=readScat(
 $("pDesc").onclick=()=>setProc("desc");$("pScat").onclick=()=>setProc("scat");
 $("dsOk").onclick=runDesc;$("dsReset").onclick=descReset;$("scOk").onclick=runScat;$("scReset").onclick=scatReset;
 $("dsAll").onclick=()=>document.querySelectorAll("#dsList input").forEach(i=>i.checked=true);$("dsNone").onclick=()=>document.querySelectorAll("#dsList input").forEach(i=>i.checked=false);
+}
+bindExt();
 $("clearOut").onclick=()=>{RES=null;RESR=null;RESD=null;RESS=null;renderOutput();};
 const _clearExt=$("clear").onclick;$("clear").onclick=()=>{if(!confirm(t("confirmClear")))return;DS=null;RES=null;RESR=null;RESD=null;RESS=null;ANA=0;EXN=0;$("dmsg").textContent="";$("lsheet").hidden=true;refreshAll();};
 const _setDataExt=setData;setData=function(d){RESD=null;RESS=null;_setDataExt(d);};
+/* ---------- changement de langue : reconstruire les deux boîtes dans la nouvelle langue ---------- */
+function remountExt(){
+ const st={};document.querySelectorAll("#procDescCard input,#procScatCard input,#procDescCard select,#procScatCard select").forEach(e=>{if(e.id)st[e.id]=e.type==="checkbox"?e.checked:e.value;});
+ const ck=Array.from(document.querySelectorAll("#dsList input:checked")).map(i=>i.value);
+ const op={o1:$("dDsOpt").open,o2:$("dScOpt").open};
+ let pr="fac";try{pr=localStorage.getItem("acp-proc")||"fac";}catch(e){}
+ $("procDescCard").remove();$("procScatCard").remove();buildExtCards();bindExt();refreshExtDialogs();
+ Object.keys(st).forEach(id=>{const e=$(id);if(!e)return;if(e.type==="checkbox")e.checked=st[id];else if([...(e.options||[])].some(o=>o.value===st[id])||e.tagName!=="SELECT")e.value=st[id];});
+ document.querySelectorAll("#dsList input").forEach(i=>i.checked=ck.includes(i.value));
+ $("dDsOpt").open=op.o1;$("dScOpt").open=op.o2;setProc(pr);
+}
+Object.assign(I18N,{loaded:["Data loaded: {0} · {1} cases, {2} variables ({3} numeric).","Données chargées : {0} · {1} observations, {2} variables ({3} numériques).","تم تحميل البيانات : {0}، {1} مشاهدة و{2} متغيرات منها {3} رقمية."]});
+const _loadedMsgExt=loadedMsg;
+loadedMsg=function(){_loadedMsgExt();if(!DS||LANG!=="ar")return;const nm=DS.name+(DS.sheets&&DS.sheets.length>1?" · "+DS.sheets[DS.sheetIdx].name:"");
+ $("dmsg").innerHTML=esc(t("loaded","\u0001","\u0002","\u0003","\u0004")).replace("\u0001",bdi(nm)).replace("\u0002",bdi(String(DS.n))).replace("\u0003",bdi(String(DS.vars.length))).replace("\u0004",bdi(String(DS.vars.filter(v=>v.num).length)));};
+let EXT_READY=false;const _applyLangExt=applyLang;
+applyLang=function(){_applyLangExt.apply(this,arguments);if(EXT_READY)remountExt();};
 (function(){let pr="fac";try{pr=localStorage.getItem("acp-proc")||"fac";}catch(e){}setProc(["fac","reg","desc","scat"].includes(pr)?pr:"fac");})();
-applyLang();
+EXT_READY=true;applyLang();
 </script>
 
 </body></html>
