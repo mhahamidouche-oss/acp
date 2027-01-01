@@ -588,7 +588,7 @@ M.run=function(o){
  /* KMO, MSA, anti-image */
  if(Ri){const A=zeros(p,p),AIC=zeros(p,p);for(let i=0;i<p;i++)for(let j=0;j<p;j++){A[i][j]=i===j?0:-Ri[i][j]/Math.sqrt(Ri[i][i]*Ri[j][j]);AIC[i][j]=Ri[i][j]/(Ri[i][i]*Ri[j][j]);}
   let sr=0,sa=0;const msa=new Float64Array(p);for(let i=0;i<p;i++){let r2=0,a2=0;for(let j=0;j<p;j++)if(i!==j){r2+=R[i][j]**2;a2+=A[i][j]**2;}msa[i]=r2/(r2+a2);sr+=r2;sa+=a2;}
-  out.kmo=sr/(sr+sa);out.sr=sr/2;out.sa=sa/2;out.msa=msa;out.AIC=AIC;out.AIR=A.map((r,i)=>Float64Array.from(r,(x,j)=>i===j?msa[i]:x));}
+  out.kmo=sr/(sr+sa);out.sr=sr/2;out.sa=sa/2;out.msa=msa;out.AIC=AIC;out.AIR=A.map((r,i)=>Float64Array.from(r,(x,j)=>i===j?msa[i]:-x));/* acp-v7 : corrélation anti-image hors diagonale = Ri[i][j]/racine(Ri[i][i]*Ri[j][j]), même signe que SPSS */}
  /* Bartlett */
  if(out.det>0){out.chi=-((n-1)-(2*p+5)/6)*Math.log(out.det);out.df=p*(p-1)/2;out.pchi=chi2sf(out.chi,out.df);}
  /* signification des corrélations */
